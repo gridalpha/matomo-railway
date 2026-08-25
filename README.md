@@ -19,6 +19,7 @@ needs and upstream's `docker-compose.yml` cannot express here.
 | `php:*-apache` images can ship a second MPM that `mod_php` cannot start with | The entrypoint re-normalises the MPM set on every boot, then tests the config |
 | Apache's prefork defaults assume a dedicated host | Worker count is derived from the container's cgroup memory limit |
 | The edge adds no HSTS | Apache sets `Strict-Transport-Security` |
+| A managed MySQL refuses both forms of `LOAD DATA INFILE` — the server-side form reads the database server's own filesystem, and `local_infile` is off | `enable_load_data_infile = 0`, so Matomo goes straight to ordinary inserts instead of logging two failures per bulk write |
 
 ## Variables
 
@@ -33,6 +34,8 @@ needs and upstream's `docker-compose.yml` cannot express here.
 | `MATOMO_ARCHIVE_INTERVAL_SECONDS` | no | Default `3600`, which is upstream's recommended cron frequency |
 | `MATOMO_ARCHIVE_ENABLED` | no | Default `true`. Setting `false` requires re-enabling browser archiving in `config.ini.php`, or reports stop updating |
 | `MATOMO_SITE_URL` | no | Overrides the `--url` the archiver passes; defaults to `https://$RAILWAY_PUBLIC_DOMAIN` |
+| `MATOMO_SMTP_HOST` | no | Setting it appends a `[mail]` section. Without a relay Matomo still signs in normally, but password resets and scheduled report emails are dropped |
+| `MATOMO_SMTP_PORT` / `_ENCRYPTION` / `_AUTH` / `_USERNAME` / `_PASSWORD` / `_FROM` | no | Defaults `587` / `tls` / `Login`; credentials are only written when a username is set |
 | `PHP_MEMORY_LIMIT` | no | Image default `256M`; archiving benefits from more |
 | `PORT` | no | Apache's listen port, default `80` |
 

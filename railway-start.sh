@@ -54,6 +54,13 @@ enable_trusted_host_check = 0
 ; container, which is what upstream's hourly cron does. Browser requests must
 ; not trigger archiving as well.
 enable_browser_archiving_triggering = 0
+
+; LOAD DATA INFILE cannot work against a managed database: the non-LOCAL form
+; reads a file on the server's own filesystem, and the LOCAL form is refused by
+; the server (`local_infile` is off and not settable). Left enabled, Matomo
+; retries both on every bulk insert and logs the two failures as errors before
+; falling back to ordinary INSERTs.
+enable_load_data_infile = 0
 INI
 
 install -o www-data -g www-data -m 0640 \
@@ -62,6 +69,30 @@ install -o www-data -g www-data -m 0640 \
 rm -f "${CONFIG_DIR}/.common.config.ini.php.tmp"
 
 log "wrote ${CONFIG_DIR}/common.config.ini.php"
+
+# Optional outbound mail. Matomo signs in with a username and password, so a
+# relay is not needed to use it — but password resets, scheduled report emails
+# and system alerts are silently dropped without one. Appended rather than
+# templated in, so an instance with no relay carries no half-filled [mail].
+if [ -n "${MATOMO_SMTP_HOST:-}" ]; then
+    {
+        if [ -n "${MATOMO_SMTP_FROM:-}" ]; then
+            printf 'noreply_email_address = "%s"\n' "$MATOMO_SMTP_FROM"
+        fi
+        printf '\n[mail]\n'
+        printf 'transport = "smtp"\n'
+        printf 'host = "%s"\n' "$MATOMO_SMTP_HOST"
+        printf 'port = "%s"\n' "${MATOMO_SMTP_PORT:-587}"
+        printf 'encryption = "%s"\n' "${MATOMO_SMTP_ENCRYPTION:-tls}"
+        if [ -n "${MATOMO_SMTP_USERNAME:-}" ]; then
+            printf 'type = "%s"\n' "${MATOMO_SMTP_AUTH:-Login}"
+            printf 'username = "%s"\n' "$MATOMO_SMTP_USERNAME"
+            printf 'password = "%s"\n' "${MATOMO_SMTP_PASSWORD:-}"
+        fi
+    } >> "${CONFIG_DIR}/common.config.ini.php"
+
+    log "outbound mail relayed through ${MATOMO_SMTP_HOST}"
+fi
 
 # ------------------------------------------------------------------ archiver
 # Upstream runs `console core:archive` from cron on the same filesystem as the
